@@ -16,19 +16,48 @@ import dashboardRoutes from "./routes/dashboardRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
 import contentRoutes from "./routes/contentRoutes.js";
 
-import { notFound, errorHandler } from "./middleware/errorMiddleware.js";
+import {
+  notFound,
+  errorHandler,
+} from "./middleware/errorMiddleware.js";
 
 const app = express();
 
 app.disable("x-powered-by");
 
 app.use(helmet());
-
 app.use(cors(corsOptions));
-
 app.use(express.json({ limit: "1mb" }));
-
 app.use(cookieParser());
+
+// MongoDB connection cached across requests.
+let databaseConnection;
+
+async function ensureDatabaseConnection() {
+  if (!databaseConnection) {
+    databaseConnection = connectDatabase().catch((error) => {
+      databaseConnection = null;
+      throw error;
+    });
+  }
+
+  await databaseConnection;
+}
+
+// Connect to MongoDB before processing API requests.
+app.use(async (req, res, next) => {
+  try {
+    await ensureDatabaseConnection();
+    next();
+  } catch (error) {
+    console.error("Database connection failed:", error.message);
+
+    res.status(500).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
+});
 
 app.get("/health", (req, res) => {
   res.json({
@@ -49,13 +78,12 @@ app.use("/api/content", contentRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-connectDatabase()
-  .then(() => {
-    app.listen(env.port, () => {
-      console.log(`API listening on port ${env.port}`);
-    });
-  })
-  .catch((err) => {
-    console.error("Database connection failed:", err.message);
-    process.exit(1);
+// Local development only.
+if (!process.env.VERCEL) {
+  app.listen(env.port, () => {
+    console.log(`API listening on port ${env.port}`);
   });
+}
+
+// Export the Express application directly for Vercel.
+export default app;
