@@ -30,7 +30,6 @@ app.use(cors(corsOptions));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
-// MongoDB connection cached across requests.
 let databaseConnection;
 
 async function ensureDatabaseConnection() {
@@ -44,26 +43,24 @@ async function ensureDatabaseConnection() {
   await databaseConnection;
 }
 
-// Connect to MongoDB before processing API requests.
+app.get("/health", (req, res) => {
+  res.json({
+    status: "ok",
+    service: "personal-portfolio-coding-tracker-api",
+  });
+});
+
 app.use(async (req, res, next) => {
   try {
     await ensureDatabaseConnection();
     next();
   } catch (error) {
     console.error("Database connection failed:", error.message);
-
     res.status(500).json({
       success: false,
       message: "Database connection failed",
     });
   }
-});
-
-app.get("/health", (req, res) => {
-  res.json({
-    status: "ok",
-    service: "personal-portfolio-coding-tracker-api",
-  });
 });
 
 app.use("/api/auth", authRoutes);
@@ -78,12 +75,16 @@ app.use("/api/content", contentRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-// Local development only.
 if (!process.env.VERCEL) {
-  app.listen(env.port, () => {
+  app.listen(env.port, async () => {
     console.log(`API listening on port ${env.port}`);
+
+    try {
+      await ensureDatabaseConnection();
+    } catch (error) {
+      console.error("MongoDB connection failed:", error.message);
+    }
   });
 }
 
-// Export the Express application directly for Vercel.
 export default app;

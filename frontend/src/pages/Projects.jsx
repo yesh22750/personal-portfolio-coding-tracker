@@ -1,6 +1,129 @@
+﻿import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import SectionTitle from "../components/common/SectionTitle";
-import usePortfolio from "../hooks/usePortfolio";
 import Badge from "../components/common/Badge";
+import CodeAtmosphere from "../components/common/CodeAtmosphere";
+import usePortfolio from "../hooks/usePortfolio";
+
+function ProjectCard({ project, index }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const githubUrl = project.githubUrl || project.repoUrl || "";
+  const liveUrl = project.liveUrl || "";
+  const technologies = project.technologies || project.techStack || [];
+  const description = project.description || "A project built through experimentation and continuous learning.";
+  const details = project.details || project.longDescription || "";
+
+  return (
+    <motion.article
+      className="project-modern-card flex flex-col h-full"
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.5, delay: Math.min(index * 0.08, 0.3) }}
+    >
+      <div className="project-card-top">
+        {project.image ? (
+          <img
+            src={project.image}
+            alt={project.title}
+            className="project-card-image"
+            loading="lazy"
+          />
+        ) : (
+          <div className="project-card-placeholder">
+            <span aria-hidden="true">⌘</span>
+            <small>BUILT WITH PURPOSE</small>
+          </div>
+        )}
+        <span className="project-card-category">
+          {project.category || "PROJECT"}
+        </span>
+      </div>
+
+      <div className="p-6 flex flex-col flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-xl font-semibold">{project.title}</h3>
+          {project.featured && (
+            <span className="project-featured-label">FEATURED</span>
+          )}
+        </div>
+
+        <p className="muted mt-3 leading-relaxed">{description}</p>
+
+        {technologies.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-5">
+            {technologies.map((technology) => (
+              <Badge key={technology}>{technology}</Badge>
+            ))}
+          </div>
+        )}
+
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              className="project-card-expanded"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <div className="pt-5 mt-5 border-t border-[#e8e2d5]">
+                <p className="eyebrow mb-2">ABOUT THIS PROJECT</p>
+                <p className="muted leading-relaxed">
+                  {details || description}
+                </p>
+                {project.highlights?.length > 0 && (
+                  <ul className="mt-4 space-y-2">
+                    {project.highlights.map((item, itemIndex) => (
+                      <li key={itemIndex} className="muted text-sm">
+                        <span className="text-[#16866A] mr-2">✦</span>
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        <div className="mt-auto pt-6 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className="project-details-button"
+            onClick={() => setExpanded((value) => !value)}
+            aria-expanded={expanded}
+          >
+            {expanded ? "Show less ↑" : "Explore project ↓"}
+          </button>
+
+          {liveUrl && (
+            <a
+              href={liveUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="project-link-button"
+            >
+              Live Demo ↗
+            </a>
+          )}
+
+          {githubUrl && (
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="project-link-button"
+            >
+              GitHub ↗
+            </a>
+          )}
+        </div>
+      </div>
+    </motion.article>
+  );
+}
 
 export default function Projects() {
   const {
@@ -11,136 +134,49 @@ export default function Projects() {
   } = usePortfolio();
 
   return (
-    <section className="section-pad">
-      <div className="container-wide">
+    <section className="section-pad projects-experience">
+      <CodeAtmosphere />
 
+      <div className="container-wide relative z-10">
         <SectionTitle
-          eyebrow="PORTFOLIO"
-          title="Projects & experiments"
-          description="A collection of work, experiments and things I've learned by building."
+          eyebrow="SELECTED WORK & EXPERIMENTS"
+          title="Projects built with curiosity."
+          description="A collection of applications, experiments and ideas transformed into working projects."
         />
 
-        {/* Loading */}
         {projectsLoading ? (
-          <div className="py-16 text-center">
-            <p className="muted">Loading projects...</p>
+          <div className="py-20 text-center muted">
+            Loading projects...
           </div>
         ) : projectsError ? (
-          /* Error */
-          <div className="card p-6">
-            <p className="text-amber-700">{projectsError}</p>
-
+          <div className="py-16 text-center">
+            <p className="text-red-600 mb-4">
+              Unable to load projects right now.
+            </p>
             <button
-              className="btn-secondary mt-4"
+              type="button"
               onClick={refreshProjects}
+              className="project-details-button"
             >
               Try again
             </button>
           </div>
         ) : projects.length === 0 ? (
-          /* Empty state */
-          <div className="card p-10 text-center">
-            <div className="text-4xl mb-4">✦</div>
-
-            <h3 className="display text-xl font-bold">
-              No projects yet
-            </h3>
-
+          <div className="py-20 text-center card">
+            <p className="text-xl font-semibold">Projects are on the way.</p>
             <p className="muted mt-2">
-              Projects will appear here once they are published.
+              New work and experiments will appear here soon.
             </p>
           </div>
         ) : (
-          /* Projects */
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-
-            {projects.map((project) => {
-              const githubUrl =
-                project.githubUrl || project.repoUrl || "";
-
-              const liveUrl = project.liveUrl || "";
-
-              const technologies =
-                project.technologies || project.techStack || [];
-
-              return (
-                <article
-                  className="card p-6 flex flex-col h-full"
-                  key={project._id || project.title}
-                >
-
-                  {/* Project Image */}
-                  {project.image ? (
-                    <img
-                      src={project.image}
-                      alt={project.title}
-                      loading="lazy"
-                      className="h-44 w-full rounded-xl object-cover mb-5"
-                    />
-                  ) : (
-                    <div className="h-44 rounded-xl bg-[#eaf1eb] grid place-items-center text-5xl text-[#16866A] mb-5">
-                      ⌘
-                    </div>
-                  )}
-
-                  {/* Category */}
-                  <p className="eyebrow">
-                    {project.category || "PROJECT"}
-                  </p>
-
-                  {/* Title */}
-                  <h3 className="display font-extrabold text-xl mt-2">
-                    {project.title}
-                  </h3>
-
-                  {/* Description */}
-                  <p className="text-sm muted leading-6 mt-3">
-                    {project.description}
-                  </p>
-
-                  {/* Technologies */}
-                  {technologies.length > 0 && (
-                    <div className="flex gap-2 flex-wrap mt-4">
-                      {technologies.map((technology, index) => (
-                        <Badge key={`${technology}-${index}`}>
-                          {technology}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Project Links */}
-                  <div className="flex flex-wrap gap-3 mt-auto pt-6">
-
-                    {liveUrl && (
-                      <a
-                        className="btn-primary text-sm inline-flex items-center gap-2"
-                        href={liveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Live Demo
-                        <span>↗</span>
-                      </a>
-                    )}
-
-                    {githubUrl && (
-                      <a
-                        className="btn-secondary text-sm inline-flex items-center gap-2"
-                        href={githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        GitHub
-                        <span>↗</span>
-                      </a>
-                    )}
-
-                  </div>
-                </article>
-              );
-            })}
-
+            {projects.map((project, index) => (
+              <ProjectCard
+                key={project._id || project.title}
+                project={project}
+                index={index}
+              />
+            ))}
           </div>
         )}
       </div>
