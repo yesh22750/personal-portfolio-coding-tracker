@@ -1,5 +1,6 @@
 import Contact from "../models/Contact.js";
 import { env } from "../config/env.js";
+import nodemailer from "nodemailer";
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, (char) => {
@@ -15,11 +16,23 @@ function escapeHTML(value = "") {
   });
 }
 
+const transporter = nodemailer.createTransport({
+  host: "smtp.gmail.com",
+  port: 465,
+  secure: true,
+  auth: {
+    user: env.emailUser,
+    pass: env.emailPass,
+  },
+  connectionTimeout: 15000,
+  greetingTimeout: 15000,
+  socketTimeout: 20000,
+});
+
 export async function createContact(req, res) {
   try {
     const { name, email, subject, message } = req.body;
 
-    // Validate required fields
     if (!name?.trim() || !email?.trim() || !message?.trim()) {
       return res.status(400).json({
         message: "Name, email and message are required.",
@@ -50,7 +63,7 @@ export async function createContact(req, res) {
       });
     }
 
-    // Save message in MongoDB
+    // Save contact message in MongoDB first.
     const contact = await Contact.create({
       name: cleanName,
       email: cleanEmail,
@@ -58,34 +71,21 @@ export async function createContact(req, res) {
       message: cleanMessage,
     });
 
-    // Send email notification using Resend API
+    // Send notification using Gmail SMTP.
     try {
-      const apiKey = process.env.RESEND_API_KEY;
-      const receiver = env.contactReceiver;
+      const receiver = env.contactReceiver || env.emailUser;
 
-      const sender =
-        process.env.RESEND_FROM_EMAIL ||
-        "Portfolio <onboarding@resend.dev>";
-
-      if (!apiKey || !receiver) {
-        throw new Error("Resend email configuration is incomplete.");
+      if (!env.emailUser || !env.emailPass || !receiver) {
+        throw new Error("Gmail SMTP configuration is incomplete.");
       }
 
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
+      const result = await transporter.sendMail({
+        from: `"Portfolio Contact" <${env.emailUser}>`,
+        to: receiver,
+        replyTo: cleanEmail,
+        subject: `Portfolio Message: ${cleanSubject}`,
 
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
-
-        body: JSON.stringify({
-          from: sender,
-          to: [receiver],
-          reply_to: cleanEmail,
-          subject: `Portfolio Message: ${cleanSubject}`,
-
-          text: `
+        text: `
 New message from your portfolio.
 
 Name: ${cleanName}
@@ -94,57 +94,34 @@ Subject: ${cleanSubject}
 
 Message:
 ${cleanMessage}
-          `,
+        `,
 
-          html: `
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#382f2a;">
+        html: `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#382f2a;">
+            <h2 style="color:#16866a;">New Portfolio Message</h2>
 
-              <h2 style="color:#16866a;">
-                New Portfolio Message
-              </h2>
+            <p><strong>Name:</strong> ${escapeHTML(cleanName)}</p>
+            <p><strong>Email:</strong> ${escapeHTML(cleanEmail)}</p>
+            <p><strong>Subject:</strong> ${escapeHTML(cleanSubject)}</p>
 
-              <p>
-                <strong>Name:</strong> ${escapeHTML(cleanName)}
-              </p>
+            <hr style="border:0;border-top:1px solid #eae5dc;margin:20px 0;" />
 
-              <p>
-                <strong>Email:</strong> ${escapeHTML(cleanEmail)}
-              </p>
+            <h3>Message</h3>
 
-              <p>
-                <strong>Subject:</strong> ${escapeHTML(cleanSubject)}
-              </p>
+            <p style="white-space:pre-wrap;line-height:1.6;">
+              ${escapeHTML(cleanMessage)}
+            </p>
 
-              <hr style="border:0;border-top:1px solid #eae5dc;margin:20px 0;" />
+            <hr style="border:0;border-top:1px solid #eae5dc;margin:20px 0;" />
 
-              <h3>Message</h3>
-
-              <p style="white-space:pre-wrap;line-height:1.6;">
-                ${escapeHTML(cleanMessage)}
-              </p>
-
-              <hr style="border:0;border-top:1px solid #eae5dc;margin:20px 0;" />
-
-              <p style="font-size:12px;color:#77716b;">
-                Sent through your portfolio contact form.
-              </p>
-
-            </div>
-          `,
-        }),
-
-        signal: AbortSignal.timeout(15000),
+            <p style="font-size:12px;color:#77716b;">
+              Sent through your portfolio contact form.
+            </p>
+          </div>
+        `,
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || `Resend API error: ${response.status}`
-        );
-      }
-
-      console.log("Resend email sent successfully:", result.id);
+      console.log("Gmail notification sent successfully:", result.messageId);
 
       return res.status(201).json({
         message: "Your message has been sent successfully!",
@@ -154,12 +131,12 @@ ${cleanMessage}
 
     } catch (emailError) {
       console.error(
-        "Resend notification failed:",
+        "Gmail notification failed:",
         emailError.message
       );
 
       return res.status(201).json({
-        message: "Your message was saved, but email notification could not be sent.",
+        message: "Message saved, but Gmail notification failed.",
         emailSent: false,
         contactId: contact._id,
       });
