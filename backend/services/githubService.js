@@ -1,0 +1,1 @@
+// GitHub API calls are implemented in controllers/githubController.js. This module is reserved for caching and pagination helpers.
