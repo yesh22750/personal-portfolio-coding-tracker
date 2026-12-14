@@ -4,10 +4,12 @@ import { comparePassword } from "../utils/passwordUtils.js";
 import generateToken from "../utils/generateToken.js";
 import { env } from "../config/env.js";
 
+const isProduction = env.nodeEnv === "production";
+
 const cookieOptions = {
   httpOnly: true,
-  secure: env.nodeEnv === "production",
-  sameSite: "lax",
+  secure: isProduction,
+  sameSite: isProduction ? "none" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000,
   path: "/",
 };
@@ -103,8 +105,8 @@ export async function currentUser(req, res) {
 export function logout(req, res) {
   res.clearCookie("portfolio_token", {
     httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax",
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
     path: "/",
   });
 

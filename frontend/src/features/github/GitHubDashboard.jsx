@@ -16,8 +16,11 @@ export default function GitHubDashboard() {
         setProfile(p.profile || p);
         setRepos(r.repos || r);
       })
-      .catch(() =>
-        toast("Add GITHUB_USERNAME in backend/.env to load your profile."),
+      .catch((error) =>
+        toast.error(
+          error.response?.data?.message ||
+            "Unable to load GitHub profile. Check GITHUB_USERNAME in Render.",
+        ),
       )
       .finally(() => setLoading(false));
   }, []);
