@@ -1,48 +1,24 @@
 import Contact from "../models/Contact.js";
-import { env } from "../config/env.js";
-import nodemailer from "nodemailer";
+import { sendContactNotification } from "../services/emailService.js";
 
-function escapeHTML(value = "") {
-  return String(value).replace(/[&<>"']/g, (char) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-
-    return entities[char];
-  });
-}
-
-export const submitContact = async (req, res) => {
+/**
+ * Validate, persist, and notify on public contact form submissions.
+ */
+export async function createContact(req, res) {
   try {
-    const { name, email, message } = req.body;
+    const { name, email, subject, message } = req.body;
 
-    // Validate input
-    if (!name || !email || !message) {
+    if (!name?.trim() || !email?.trim() || !message?.trim()) {
       return res.status(400).json({
         success: false,
-        message: "Please fill in all required fields.",
+        message: "Name, email, and message are required.",
       });
     }
 
     const cleanName = String(name).trim();
     const cleanEmail = String(email).trim().toLowerCase();
+    const cleanSubject = subject ? String(subject).trim() || "Portfolio Contact" : "Portfolio Contact";
     const cleanMessage = String(message).trim();
-
-    if (
-      cleanName.length < 2 ||
-      cleanName.length > 100 ||
-      cleanMessage.length < 10 ||
-      cleanMessage.length > 5000
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide valid contact information.",
-      });
-    }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -53,78 +29,37 @@ export const submitContact = async (req, res) => {
       });
     }
 
-    // Save contact message to MongoDB
+    if (
+      cleanName.length > 100 ||
+      cleanEmail.length > 254 ||
+      cleanSubject.length > 150 ||
+      cleanMessage.length > 5000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more fields exceed the allowed length.",
+      });
+    }
+
+    // Save contact message to MongoDB first so messages are never lost.
     const contact = await Contact.create({
       name: cleanName,
       email: cleanEmail,
+      subject: cleanSubject,
       message: cleanMessage,
     });
 
     let emailSent = false;
 
     try {
-      if (!env.emailUser || !env.emailPass || !env.contactReceiver) {
-        throw new Error("Email configuration is missing.");
-      }
-
-      // Gmail SMTP transporter
-      const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-          user: env.emailUser,
-          pass: env.emailPass,
-        },
-        connectionTimeout: 10000,
-        greetingTimeout: 10000,
-        socketTimeout: 15000,
-      });
-
-      const safeName = escapeHTML(cleanName);
-      const safeEmail = escapeHTML(cleanEmail);
-      const safeMessage = escapeHTML(cleanMessage).replace(/\n/g, "<br>");
-
-      await transporter.sendMail({
-        from: `"Portfolio Contact" <${env.emailUser}>`,
-        to: env.contactReceiver,
-        replyTo: cleanEmail,
-        subject: `New Portfolio Contact Message from ${cleanName}`,
-        text: `
-New Portfolio Contact Message
-
-Name: ${cleanName}
-Email: ${cleanEmail}
-
-Message:
-${cleanMessage}
-        `,
-        html: `
-          <div style="font-family: Arial, sans-serif; padding: 20px;">
-            <h2>New Portfolio Contact Message</h2>
-
-            <p><strong>Name:</strong> ${safeName}</p>
-
-            <p><strong>Email:</strong> ${safeEmail}</p>
-
-            <p><strong>Message:</strong></p>
-
-            <div style="
-              padding: 15px;
-              background: #f5f5f5;
-              border-radius: 8px;
-              line-height: 1.6;
-            ">
-              ${safeMessage}
-            </div>
-
-            <hr />
-
-            <p>Sent from your Personal Portfolio website.</p>
-          </div>
-        `,
+      await sendContactNotification({
+        name: cleanName,
+        email: cleanEmail,
+        subject: cleanSubject,
+        message: cleanMessage,
       });
 
       emailSent = true;
-
       console.log("Contact notification email sent successfully.");
     } catch (emailError) {
       console.error("Contact email notification failed:", emailError.message);
@@ -146,4 +81,4 @@ ${cleanMessage}
       message: "Unable to submit your message. Please try again.",
     });
   }
-};
+}

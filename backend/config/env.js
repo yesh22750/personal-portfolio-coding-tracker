@@ -25,7 +25,10 @@ export const env = {
   githubUsername: process.env.GITHUB_USERNAME,
   githubToken: process.env.GITHUB_TOKEN,
 
-  // Gmail / Nodemailer
+  // Email notifications (Resend HTTPS API for Render free tier, SMTP fallback for local)
+  resendApiKey: process.env.RESEND_API_KEY,
+  resendFrom:
+    process.env.RESEND_FROM || "Portfolio Contact <onboarding@resend.dev>",
   emailUser: process.env.EMAIL_USER,
   emailPass: process.env.EMAIL_PASS,
   contactReceiver: process.env.CONTACT_RECEIVER,

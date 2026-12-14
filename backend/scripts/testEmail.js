@@ -1,22 +1,17 @@
-import nodemailer from "nodemailer";
-import { env } from "../config/env.js";
+import { sendContactNotification } from "../services/emailService.js";
 
 async function testEmail() {
   try {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: env.emailUser,
-        pass: env.emailPass,
-      },
+    await sendContactNotification({
+      name: "Portfolio Test",
+      email: "test@example.com",
+      subject: "Email Configuration Test",
+      message: "Test notification from personal-portfolio-coding-tracker.",
     });
 
-    await transporter.verify();
-
-    console.log("Gmail SMTP connection successful!");
-    console.log("Ready to send portfolio contact notifications.");
+    console.log("Contact notification sent successfully!");
   } catch (error) {
-    console.error("Gmail connection failed:", error.message);
+    console.error("Email notification test failed:", error.message);
     process.exitCode = 1;
   }
 }
